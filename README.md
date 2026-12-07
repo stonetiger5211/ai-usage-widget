@@ -64,6 +64,14 @@ The script looks for `python` on PATH, skipping the Windows Store alias in `Wind
 
 The script generates the icon and Windows version metadata in `build\`, then writes `dist\AI-Usage-Widget.exe` and `dist\AI-Usage-Widget.exe.sha256`.
 
+## Credits
+
+Made by [stonetiger5211](https://github.com/stonetiger5211) with three AI coding agents working as a team:
+
+- **Claude Code** (Anthropic, Claude Opus 5.5) led the work. It found where each service keeps its usage numbers, wrote the readers, assigned and checked the other agents' work, fixed bugs, tested, and built and published the release.
+- **Antigravity** (Google, Gemini 4 Neon) built the card and tray icon, the **Show services** menu, the card's menu button and the Start with Windows handling, and reviewed the code.
+- **Codex** (OpenAI, GPT-6.2 Sol) wrote the detection of installed apps, the reading of only the chosen services, the build script, the icon and this README, and reviewed the code.
+
 ## License
 
 [MIT](LICENSE)
