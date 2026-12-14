@@ -43,7 +43,8 @@ Sources, all read-only:
 - Codex: the usage figures Codex writes into its session logs after each request (instant while Codex
   is used on this PC), plus, now and then, Codex's own engine (`codex app-server`, from the Codex app)
   asked for `account/rateLimits/read`, which catches use on other devices. That question uses no quota.
-- Antigravity: its official CLI, `agy usage --json`, which uses no quota.
+- Antigravity: its official CLI, `agy usage --json`, which uses no quota. It runs with agy's self-update
+  check turned off, because the updater agy starts opens a console window.
 - Cursor: shares no usage figures with other programs, so it is a link to its usage page.
 """
 from __future__ import annotations
@@ -129,10 +130,10 @@ def _kill_tree(pid: int) -> None:
         pass
 
 
-def _run(args: list[str], timeout: float) -> subprocess.CompletedProcess:
+def _run(args: list[str], timeout: float, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW,
-                            cwd=tempfile.gettempdir())
+                            cwd=tempfile.gettempdir(), env=env)
     try:
         out, err = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -545,7 +546,11 @@ class AntigravitySource:
         if not exe:
             self.error = "Install Antigravity's command-line tool (agy) to see its numbers"
             return
-        out = _run([exe, "usage", "--json"], 45)
+        # agy checks for its own updates at most every 15 minutes, as often as this asks, by starting
+        # a detached updater whose child opens a visible console window. Skip that check here; agy still
+        # updates itself whenever it is used directly.
+        env = {**os.environ, "AGY_CLI_DISABLE_AUTO_UPDATE": "true"}
+        out = _run([exe, "usage", "--json"], 45, env=env)
         try:
             data = json.loads(out.stdout)
             groups = data["command"]["data"]["groups"]

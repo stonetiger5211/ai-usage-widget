@@ -1,4 +1,6 @@
-# AI Usage Widget v1.0.0
+# AI Usage Widget v1.0.1
+
+Fixes a console window that flashed on screen when the widget read Antigravity's usage. The flash came from Antigravity's own update check, which the widget now skips; Antigravity still updates itself when you use it.
 
 AI Usage Widget shows AI plan usage and reset times for Claude, Codex, and Antigravity, with a shortcut to the Cursor usage dashboard.
 
