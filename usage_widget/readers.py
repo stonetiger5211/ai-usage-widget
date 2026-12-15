@@ -39,7 +39,9 @@ It never raises: failures come back as "stale" or "error" services.
 Sources, all read-only:
 - Claude: the Claude desktop app's own cached copy of its usage reading (Chromium disk cache under
   %APPDATA%\\Claude or the Store package's LocalCache). Fresh while the app is open; nothing is sent
-  anywhere and no sign-in is touched.
+  anywhere and no sign-in is touched. Newer versions of the app keep that cache in a SQLite database
+  (`sqldb*` files) that this doesn't read and the app locks while running. When one is found and there
+  is no recent reading, Claude becomes a link to its usage page, like Cursor.
 - Codex: the usage figures Codex writes into its session logs after each request (instant while Codex
   is used on this PC), plus, now and then, Codex's own engine (`codex app-server`, from the Codex app)
   asked for `account/rateLimits/read`, which catches use on other devices. That question uses no quota.
@@ -179,6 +181,7 @@ class ClaudeSource:
     """The Claude desktop app's cached answer from claude.ai/api/organizations/<org>/usage."""
 
     CACHE = APPDATA / "Claude" / "Cache" / "Cache_Data"
+    USAGE_PAGE = "https://claude.ai/settings/usage"
     SIMPLE_MAGIC = 0xFCFB6D1BA7725C30
     FRESH = 30 * 60          # the app refreshes it every few minutes while it is open
     RESCAN = 10 * 60         # look for new cache entries at most this often
@@ -189,6 +192,7 @@ class ClaudeSource:
         self.cache_scanned_at: dict[Path, float] = {}  # last successful scan of each cache root
         self.reading: dict | None = None
         self.reading_mtime = 0.0
+        self.locked = False      # the app keeps its cache in a database other programs can't open
 
     @classmethod
     def _cache_roots(cls) -> Iterator[Path]:
@@ -215,11 +219,14 @@ class ClaudeSource:
         return len(path) == 2 and path[1].split("?", 1)[0].endswith("/usage")
 
     def _scan(self, now: float) -> None:
+        locked = failed = False
         for root in self._cache_roots():
             since = self.cache_scanned_at.get(root, 0) - 60
             try:
                 with os.scandir(root) as it:
                     for e in it:
+                        if e.name.startswith("sqldb"):     # Chromium's SQLite cache backend
+                            locked = True
                         if not e.name.endswith("_0"):
                             continue
                         try:
@@ -235,9 +242,11 @@ class ClaudeSource:
                 continue
             except OSError as exc:
                 log.info("Claude cache not readable: %s", exc)
+                failed = True
                 continue
             self.cache_scanned_at[root] = now
         self.scanned_at = now
+        self.locked = locked or (failed and self.locked)   # keep it through a passing read error
 
     def _parse(self, path: Path) -> dict | None:
         raw = path.read_bytes()
@@ -270,7 +279,7 @@ class ClaudeSource:
             self.plan = self._plan()
         svc = _service("claude", "Claude", self.plan)
         try:
-            if force or not self.entries or now - self.scanned_at > self.RESCAN:
+            if force or (not self.entries and not self.locked) or now - self.scanned_at > self.RESCAN:
                 self._scan(now)
             newest = None
             for p in list(self.entries):
@@ -287,8 +296,13 @@ class ClaudeSource:
                     self.reading, self.reading_mtime = reading, newest[0]
         except Exception as exc:                                 # cache format changed, file busy...
             log.warning("Claude reading failed: %s", exc, exc_info=True)
-        if not self.reading:
-            svc["message"] = "Open the Claude app once to get Claude's numbers"
+        # A reading from before the app switched to its database would otherwise stay stale for good.
+        if not self.reading or (self.locked and now - self.reading_mtime > self.FRESH):
+            if self.locked:
+                svc.update(status="link", link=self.USAGE_PAGE,
+                           message="This version of the Claude app shares no usage figures with other apps")
+            else:
+                svc["message"] = "Open the Claude app once to get Claude's numbers"
             return [svc]
         r = self.reading
         windows = []

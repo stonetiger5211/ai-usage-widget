@@ -20,7 +20,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\AI-Usage-Widget.exe'
 
 | Service | What it shows | What you need |
 | --- | --- | --- |
-| Claude | 5-hour and weekly usage and reset times when available. | The Claude desktop app, signed in. The app checks your usage only now and then, so the row shows when its reading is from; opening Settings, Usage in the Claude app updates it. |
+| Claude | 5-hour and weekly usage and reset times with older versions of the Claude app. Newer versions keep these figures where other programs can't read them, so the row's **Open usage page** button opens Claude's usage page in your browser instead. | Older app versions: the Claude desktop app, signed in. The app checks your usage only now and then, so the row shows when its reading is from; opening Settings, Usage in the Claude app updates it. Newer versions: a browser signed in to Claude. |
 | Codex | Usage and reset times. Automatic checks can include usage from other devices. | Sign in to the Codex app or CLI. With the CLI alone, readings update as you use Codex on this PC. Install the packaged Windows app for automatic checks. |
 | Antigravity | Usage and reset times for Gemini models and, when active, Claude and GPT models. | Install and sign in to the Antigravity CLI (`agy`). |
 | Cursor | The **Open usage page** button opens the Cursor dashboard in your browser. | A browser and a Cursor sign-in to see your usage. |
@@ -29,9 +29,9 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\AI-Usage-Widget.exe'
 
 The widget stores no login information and makes no network requests itself. Codex and Antigravity contact their own services using their own sign-ins when the widget runs their programs.
 
-- For **Claude**, the widget uses the newest cached usage reply from `%APPDATA%\Claude\Cache\Cache_Data` or `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\Cache\Cache_Data`. From `~/.claude.json` it uses only the plan type (`oauthAccount.organizationType`).
+- For **Claude**, the widget uses the newest cached usage reply from `%APPDATA%\Claude\Cache\Cache_Data` or `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\Cache\Cache_Data`. From `~/.claude.json` it uses only the plan type (`oauthAccount.organizationType`). Newer versions of the Claude app keep this cache in a SQLite database (`sqldb*` files) that the app locks while running and the widget doesn't read. When the widget finds those files and has no recent reading, it shows **Open usage page**, which opens `https://claude.ai/settings/usage` in your browser.
 - For **Codex**, it reads rate-limit entries at the ends of the newest logs in `~/.codex/sessions` (or `sessions` under `CODEX_HOME`). It looks in folders from the past seven days through tomorrow to account for time zone differences. It looks up the `OpenAI.Codex` package with PowerShell and waits an hour before looking again if the app is missing. With the app installed, it runs `codex app-server` and asks for `account/rateLimits/read` about every 45 minutes, with at most one extra check per reset.
-- For **Antigravity**, it looks for `agy.exe` in `%LOCALAPPDATA%\agy\bin` or for `agy` on PATH and runs `agy usage --json` about every 15 minutes.
+- For **Antigravity**, it looks for `agy.exe` in `%LOCALAPPDATA%\agy\bin` or for `agy` on PATH and runs `agy usage --json` about every 15 minutes with `AGY_CLI_DISABLE_AUTO_UPDATE=true`, so agy skips its own update check, which would open a console window. agy still updates itself when you use it.
 - For **Cursor**, clicking **Open usage page** opens the dashboard in your browser.
 
 The widget uses Windows `taskkill` to close the Codex server and stop commands that time out. It saves `settings.json`, `widget.log` and, while Start with Windows is on, `autostart-target.txt` in `%LOCALAPPDATA%\usage-widget`. The log can include excerpts from Codex and Antigravity diagnostics.
